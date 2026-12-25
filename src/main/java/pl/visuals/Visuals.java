@@ -85,7 +85,8 @@ public class Visuals implements ClientModInitializer {
         if (mc.world == null || mc.player == null || mc.isPaused()) return;
         ticks++;
 
-        // aura: dwa wirujace pierscienie czasteczek
+        // aura: pięć
+        //wirujace pierscienie czasteczek
         for (int i = 0; i < 2 && Config.on("aura"); i++) {
             double a = ticks * 0.25 + i * Math.PI;
             double h = 1.0 + Math.sin(ticks * 0.1 + i * Math.PI) * 0.8;
@@ -152,6 +153,4 @@ public class Visuals implements ClientModInitializer {
             int cx = ctx.getScaledWindowWidth() / 2;
             int cy = ctx.getScaledWindowHeight() / 2;
             ctx.drawBorder(cx - 7, cy - 7, 14, 14, 0xFFFF3333);
-        }
-    }
-}
+
