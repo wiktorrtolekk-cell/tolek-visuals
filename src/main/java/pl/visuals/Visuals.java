@@ -1,0 +1,145 @@
+package pl.visuals;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.sound.PositionedSoundInstance;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.ItemEntity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.Items;
+import net.minecraft.sound.SoundEvent;
+import net.minecraft.util.Identifier;
+import java.util.HashMap;
+import net.minecraft.client.gui.screen.advancement.AdvancementsScreen;
+import net.minecraft.client.util.InputUtil;
+import org.lwjgl.glfw.GLFW;
+import java.util.Map;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.item.ItemStack;
+import net.minecraft.particle.ParticleTypes;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.hit.EntityHitResult;
+
+public class Visuals implements ClientModInitializer {
+    private static final SoundEvent HIT = SoundEvent.of(Identifier.of("tolekvisuals", "hit"));
+    private static final SoundEvent KILL = SoundEvent.of(Identifier.of("tolekvisuals", "kill"));
+
+    private final Map<LivingEntity, Integer> attacked = new HashMap<>(); // cel -> tick ataku
+    private final Map<Integer, Integer> parts = new HashMap<>();         // id czesci -> tick usuniecia
+    private int ticks = 0;
+    private int nextId = -1000000;
+    private Object lastWorld = null;
+    private boolean lWasDown = false;
+
+    @Override
+    public void onInitializeClient() {
+        Config.load();
+
+        // L otwiera panel (takze zamiast ekranu osiagniec, ktory domyslnie jest pod L)
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            boolean down = InputUtil.isKeyPressed(mc.getWindow().getHandle(), GLFW.GLFW_KEY_L);
+            if (down && !lWasDown && mc.player != null
+                    && (mc.currentScreen == null || mc.currentScreen instanceof AdvancementsScreen)) {
+                mc.setScreen(new Editor());
+            }
+            lWasDown = down;
+        });
+        // serduszka i iskry przy uderzeniu
+        AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
+            if (world.isClient) {
+                if (entity instanceof LivingEntity living) attacked.put(living, ticks);
+                if (Config.on("dzwieki")) MinecraftClient.getInstance().getSoundManager().play(PositionedSoundInstance.master(HIT, 1.0f, 0.7f));
+                for (int i = 0; i < 8 && Config.on("czasteczki"); i++) {
+                    double x = entity.getParticleX(0.8);
+                    double y = entity.getRandomBodyY();
+                    double z = entity.getParticleZ(0.8);
+                    world.addParticle(i % 2 == 0 ? ParticleTypes.HEART : ParticleTypes.END_ROD, x, y, z, 0, 0.05, 0);
+                }
+            }
+            return ActionResult.PASS;
+        });
+
+        // slad za graczem podczas biegu
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (client.player != null && client.world != null && Config.on("slad") && client.player.isSprinting() && !client.isPaused()) {
+                client.world.addParticle(ParticleTypes.END_ROD,
+                        client.player.getX(), client.player.getY() + 0.1, client.player.getZ(), 0, 0, 0);
+            }
+        });
+
+        ClientTickEvents.END_CLIENT_TICK.register(this::tickEffects);
+
+        HudRenderCallback.EVENT.register((ctx, tickCounter) -> drawHud(ctx));
+    }
+
+    private void tickEffects(MinecraftClient mc) {
+        if (mc.world != lastWorld) { // zmiana swiata
+            attacked.clear();
+            parts.clear();
+            lastWorld = mc.world;
+        }
+        if (mc.world == null || mc.player == null || mc.isPaused()) return;
+        ticks++;
+
+        // aura: dwa wirujace pierscienie czasteczek
+        for (int i = 0; i < 2 && Config.on("aura"); i++) {
+            double a = ticks * 0.25 + i * Math.PI;
+            double h = 1.0 + Math.sin(ticks * 0.1 + i * Math.PI) * 0.8;
+            mc.world.addParticle(Config.auraParticle(),
+                    mc.player.getX() + Math.cos(a) * 0.9, mc.player.getY() + h,
+                    mc.player.getZ() + Math.sin(a) * 0.9, 0, 0, 0);
+        }
+
+        // zabicie: cel, ktory niedawno uderzyles, umarl
+        attacked.entrySet().removeIf(e -> {
+            if (e.getKey().isDead()) {
+                if (Config.on("rozpad")) breakApart(mc, e.getKey());
+                else if (Config.on("dzwieki")) mc.getSoundManager().play(PositionedSoundInstance.master(KILL, 1.0f, 1.0f));
+                return true;
+            }
+            return ticks - e.getValue() > 100;
+        });
+
+        parts.entrySet().removeIf(e -> {
+            if (ticks < e.getValue()) return false;
+            mc.world.removeEntity(e.getKey(), Entity.RemovalReason.DISCARDED);
+            return true;
+        });
+    }
+
+    private void breakApart(MinecraftClient mc, LivingEntity target) {
+        // glowa, tulow, 2 rece, 2 nogi
+        ItemStack[] pieces = {
+                new ItemStack(Items.SKELETON_SKULL), new ItemStack(Items.LEATHER_CHESTPLATE),
+                new ItemStack(Items.BONE), new ItemStack(Items.BONE),
+                new ItemStack(Items.LEATHER_BOOTS), new ItemStack(Items.LEATHER_BOOTS)
+        };
+        for (int i = 0; i < pieces.length; i++) {
+            double a = i * Math.PI / 3;
+            ItemEntity part = new ItemEntity(mc.world, target.getX(), target.getY() + 1.0, target.getZ(),
+                    pieces[i], Math.cos(a) * 0.25, 0.35, Math.sin(a) * 0.25);
+            part.setId(nextId--);
+            mc.world.addEntity(part);
+            parts.put(part.getId(), ticks + 40);
+        }
+        target.setInvisible(true);
+        if (Config.on("dzwieki")) mc.getSoundManager().play(PositionedSoundInstance.master(KILL, 1.0f, 1.0f));
+    }
+
+    private void drawHud(DrawContext ctx) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.player == null || mc.options.hudHidden) return;
+        if (Config.on("hud") && !(mc.currentScreen instanceof Editor)) Hud.draw(ctx, false);
+
+        // czerwona ramka wokol celownika, gdy celujesz w moba lub gracza
+        if (Config.on("celownik") && mc.crosshairTarget instanceof EntityHitResult && mc.options.getPerspective().isFirstPerson()) {
+            int cx = ctx.getScaledWindowWidth() / 2;
+            int cy = ctx.getScaledWindowHeight() / 2;
+            ctx.drawBorder(cx - 7, cy - 7, 14, 14, 0xFFFF3333);
+        }
+    }
+}

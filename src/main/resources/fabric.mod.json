@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "tolekvisuals",
+  "version": "1.0.0",
+  "name": "Tolek Visuals",
+  "environment": "client",
+  "entrypoints": { "client": ["pl.visuals.Visuals"] },
+  "depends": { "minecraft": "1.21.4", "fabricloader": ">=0.16.0", "fabric-api": "*" }
+}

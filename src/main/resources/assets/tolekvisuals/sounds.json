@@ -1,0 +1,4 @@
+{
+  "hit":  { "sounds": ["tolekvisuals:hit"] },
+  "kill": { "sounds": ["tolekvisuals:kill"] }
+}
