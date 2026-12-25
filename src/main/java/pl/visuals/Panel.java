@@ -3,6 +3,7 @@ package pl.visuals;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.option.CloudRenderMode;
 import net.minecraft.text.Text;
 
 public class Panel extends Screen {
@@ -12,19 +13,44 @@ public class Panel extends Screen {
 
     @Override
     protected void init() {
-        int x = width / 2 - 100;
-        int y = 30;
+        int i = 0;
         for (String key : Config.OPTIONS) {
-            addDrawableChild(ButtonWidget.builder(label(key), b -> {
+            addDrawableChild(ButtonWidget.builder(label(key), btn -> {
                 Config.toggle(key);
-                b.setMessage(label(key));
-            }).dimensions(x, y, 200, 20).build());
-            y += 22;
+                btn.setMessage(label(key));
+            }).dimensions(column(i), row(i), 140, 20).build());
+            i++;
         }
-        addDrawableChild(ButtonWidget.builder(colorLabel(), b -> {
+        addDrawableChild(ButtonWidget.builder(colorLabel(), btn -> {
             Config.nextColor();
-            b.setMessage(colorLabel());
-        }).dimensions(x, y, 200, 20).build());
+            btn.setMessage(colorLabel());
+        }).dimensions(column(i), row(i), 140, 20).build());
+        i++;
+        addDrawableChild(ButtonWidget.builder(Text.literal("BOOST FPS"), btn -> {
+            boost();
+            btn.setMessage(Text.literal("BOOST WLACZONY"));
+        }).dimensions(column(i), row(i), 140, 20).build());
+    }
+
+    private int column(int i) {
+        return width / 2 + (i % 2 == 0 ? -142 : 2);
+    }
+
+    private int row(int i) {
+        return 30 + i / 2 * 22;
+    }
+
+    // jednorazowo obniza ustawienia grafiki; mozna je przywrocic w opcjach gry
+    private void boost() {
+        var o = client.options;
+        o.getCloudRenderMode().setValue(CloudRenderMode.OFF);
+        o.getEntityShadows().setValue(false);
+        o.getBiomeBlendRadius().setValue(0);
+        o.getViewDistance().setValue(Math.min(o.getViewDistance().getValue(), 8));
+        o.getSimulationDistance().setValue(5);
+        o.getEnableVsync().setValue(false);
+        o.getMaxFps().setValue(260);
+        o.write();
     }
 
     private Text label(String key) {

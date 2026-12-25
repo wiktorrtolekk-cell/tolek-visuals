@@ -15,7 +15,6 @@ public class Hud {
         FPS("Licznik FPS", 6, 84, 60, 16),
         KOORDY("Koordynaty", 6, 112, 120, 16),
         TOTEMY("Licznik totemów", 6, 140, 90, 22),
-        ZBROJA("Zbroja", 6, 176, 80, 22),
         EFEKTY("Efekty mikstur", 200, 6, 130, 62),
         CEL("Karta celu", 200, 90, 130, 36);
 
@@ -47,8 +46,29 @@ public class Hud {
     public static void draw(DrawContext ctx, boolean preview) {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc.player == null) return;
+        if (Config.on("zbroja")) armor(ctx, mc);
         for (Element e : Element.values()) {
             if (e.visible()) drawOne(ctx, mc, e, e.x(ctx.getScaledWindowWidth()), e.y(ctx.getScaledWindowHeight()), preview);
+        }
+    }
+
+    // helm i napiersnik po lewej od paska, spodnie i buty po prawej
+    private static void armor(DrawContext ctx, MinecraftClient mc) {
+        EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+        int cx = ctx.getScaledWindowWidth() / 2;
+        for (int i = 0; i < slots.length; i++) {
+            ItemStack stack = mc.player.getEquippedStack(slots[i]);
+            if (stack.isEmpty()) continue;
+            boolean left = i < 2;
+            int y = ctx.getScaledWindowHeight() - (i % 2 == 0 ? 36 : 18);
+            int percent = stack.getMaxDamage() > 0
+                    ? (stack.getMaxDamage() - stack.getDamage()) * 100 / stack.getMaxDamage() : 100;
+            int color = percent > 50 ? 0xFF55FF55 : percent > 20 ? 0xFFFFFF55 : 0xFFFF5555;
+            String label = percent + "%";
+            int iconX = left ? cx - 172 : cx + 130;
+            int textX = left ? iconX + 19 : iconX - 3 - mc.textRenderer.getWidth(label);
+            ctx.drawItem(stack, iconX, y);
+            text(ctx, mc, label, textX, y + 4, color);
         }
     }
 
@@ -89,15 +109,6 @@ public class Hud {
                 box(ctx, x, y, e.w, e.h);
                 ctx.drawItem(new ItemStack(Items.TOTEM_OF_UNDYING), x + 3, y + 3);
                 text(ctx, mc, "Przy sobie: " + p.getInventory().count(Items.TOTEM_OF_UNDYING), x + 22, y + 7, 0xFFFF5555);
-            }
-            case ZBROJA -> {
-                box(ctx, x, y, e.w, e.h);
-                EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
-                for (int i = 0; i < slots.length; i++) {
-                    ItemStack stack = p.getEquippedStack(slots[i]);
-                    ctx.drawItem(stack, x + 3 + i * 19, y + 3);
-                    ctx.drawStackOverlay(mc.textRenderer, stack, x + 3 + i * 19, y + 3);
-                }
             }
             case EFEKTY -> {
                 if (p.getStatusEffects().isEmpty() && !preview) return;

@@ -8,7 +8,7 @@ import java.nio.file.*;
 import java.util.Properties;
 
 public class Config {
-    public static final String[] OPTIONS = {"hud", "czasteczki", "slad", "aura", "rozpad", "dzwieki", "celownik"};
+    public static final String[] OPTIONS = {"hud", "czasteczki", "slad", "aura", "rozpad", "dzwieki", "celownik", "zbroja", "smugi"};
     public static final String[] COLORS = {"niebieska", "pomaranczowa", "biala", "zielona"};
     private static final Properties PROPS = new Properties();
 

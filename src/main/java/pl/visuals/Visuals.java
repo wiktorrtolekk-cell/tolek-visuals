@@ -94,6 +94,18 @@ public class Visuals implements ClientModInitializer {
                     mc.player.getZ() + Math.sin(a) * 0.9, 0, 0, 0);
         }
 
+        // smugi: 3 linie krazace wokol gracza, kazda na innej wysokosci
+        for (int s = 0; s < 3 && Config.on("smugi"); s++) {
+            for (int step = 0; step < 6; step++) { // kilka punktow na tick, zeby linia byla ciagla
+                double t = ticks + step / 6.0;
+                double a = t * 0.35 + s * Math.PI * 2 / 3;
+                double h = 0.9 + Math.sin(t * 0.12 + s * 2) * 0.8;
+                mc.world.addParticle(Config.auraParticle(),
+                        mc.player.getX() + Math.cos(a) * 1.3, mc.player.getY() + h,
+                        mc.player.getZ() + Math.sin(a) * 1.3, 0, 0, 0);
+            }
+        }
+
         // zabicie: cel, ktory niedawno uderzyles, umarl
         attacked.entrySet().removeIf(e -> {
             if (e.getKey().isDead()) {
